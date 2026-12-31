@@ -1,6 +1,6 @@
 # Chess Agent Arena
 
-Face local AI coding agents and **Stockfish 18 WASM** over the board—with inline position evaluation, an interactive AI Coach & Chat panel, and live move commentary powered by the **Antigravity (`agy`)**, **OpenAI Codex (`codex`)**, and **Claude Code (`claude`)** CLIs.
+Face local AI coding agents and **Stockfish 18 WASM** over the board—with inline position evaluation, an interactive AI Coach & Chat panel, and live move commentary.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-191613?style=flat-square&logo=typescript&logoColor=d4a959)
 ![React](https://img.shields.io/badge/React-19-191613?style=flat-square&logo=react&logoColor=d4a959)
@@ -14,11 +14,19 @@ Face local AI coding agents and **Stockfish 18 WASM** over the board—with inli
 
 ## Highlights
 
-- **Local AI Agent Opponents** — Connect your locally installed `agy`, `codex`, or `claude` CLI to play against frontier LLMs with configurable thinking effort (`Fast` / `Balanced` / `Deep`), move commentary, and automatic legal-move validation with retry-and-resign rules.
+- **Local AI Agent Opponents** — Connect your locally installed AI coding CLIs to play against frontier LLMs with configurable thinking effort (`Fast` / `Balanced` / `Deep`), move commentary, and automatic legal-move validation with retry-and-resign rules.
 - **Inline Stockfish 18 WASM** — Play against 5 curated strength tiers (`~800` to full-strength `Max`) and toggle live multi-PV analysis, vertical evaluation bar, and best-move arrows directly on the main board without switching tabs.
 - **AI Coach & Match Chat** — Full-height conversation column logging move-by-move opponent commentary (with clickable move pills to jump to any ply) alongside live position-aware coaching prompts (`Hint`, `Threats`, `Best plan`) and clickable candidate moves.
 - **Warm Salon Interface** — Espresso, walnut-and-parchment board, custom Staunton SVG pieces, drag-and-drop or click-to-move interaction, inline promotion picker, keyboard history navigation, and synthesized Web Audio cues.
 - **FEN & PGN Support** — Load custom FEN positions, import PGN games, step through history with arrow keys, and copy FEN or PGN with one click.
+
+## Supported Harnesses
+
+| Harness | CLI | Notes |
+| :--- | :--- | :--- |
+| **Antigravity** | `agy` | Local CLI sign-in with Gemini & Claude model options |
+| **OpenAI Codex** | `codex` | Browser or device-code login with reasoning effort support |
+| **Claude Code** | `claude` | Supports Anthropic Console API billing (recommended) or local login |
 
 ## Architecture
 
