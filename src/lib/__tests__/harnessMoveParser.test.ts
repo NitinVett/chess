@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { outcomeReasonLabel } from '../chessHelpers';
 import {
   buildChessPrompt,
   extractTextFromCliOutput,
@@ -6,6 +7,7 @@ import {
   matchLegalMove,
   parseChessMoveResponse,
 } from '../../../server/moveParser.mjs';
+import { requestHarnessMove } from '../../../server/harnessBridge.mjs';
 import {
   HARNESS_CATALOG,
   isValidEffort,
@@ -120,5 +122,65 @@ describe('harness move parser', () => {
     expect(HARNESS_CATALOG.antigravity.cliName).toBe('agy');
     expect(HARNESS_CATALOG.codex.cliName).toBe('codex');
     expect(HARNESS_CATALOG.claude.cliName).toBe('claude');
+  });
+
+  it('retries once on an illegal move and succeeds if the second attempt is legal', async () => {
+    const replies = [
+      '{"move":"e2e6","comment":"illegal jump"}',
+      '{"move":"e2e4","comment":"plays e4"}',
+    ];
+    let calls = 0;
+
+    const result = await requestHarnessMove(
+      { harness: 'claude', model: 'sonnet', fen: START_FEN },
+      undefined,
+      async ({ prompt }) => {
+        const reply = replies[calls++];
+        if (calls === 2) {
+          expect(prompt).toContain('IMPORTANT CORRECTION');
+          expect(prompt).toContain('e2e6');
+        }
+        return reply;
+      }
+    );
+
+    expect(calls).toBe(2);
+    expect(result.resigned).toBe(false);
+    if (!result.resigned) {
+      expect(result.uci).toBe('e2e4');
+      expect(result.san).toBe('e4');
+      expect(result.retries).toBe(1);
+    }
+  });
+
+  it('counts two failed illegal-move attempts as the bot resigning', async () => {
+    const replies = [
+      '{"move":"e2e6","comment":"illegal 1"}',
+      '{"move":"d1h8","comment":"illegal 2"}',
+    ];
+    let calls = 0;
+
+    const result = await requestHarnessMove(
+      { harness: 'codex', model: 'gpt-6.3-astra', fen: START_FEN },
+      undefined,
+      async () => replies[calls++]
+    );
+
+    expect(calls).toBe(2);
+    expect(result.resigned).toBe(true);
+    if (result.resigned) {
+      expect(result.invalidMoves).toEqual(['e2e6', 'd1h8']);
+      expect(result.retries).toBe(1);
+    }
+
+    expect(
+      outcomeReasonLabel({
+        status: 'over',
+        result: '1-0',
+        reason: 'resignation',
+        winner: 'w',
+        detail: 'Black resigned after 2 illegal move attempts (e2e6, d1h8) — White wins',
+      })
+    ).toBe('Black resigned after 2 illegal move attempts (e2e6, d1h8) — White wins');
   });
 });

@@ -754,6 +754,8 @@ async function invokeHarnessOnce({ harnessId, binaryPath, model, effort, prompt,
       '--tools',
       '',
       '--disable-slash-commands',
+      '--system-prompt',
+      'You are playing chess. Choose one legal move from the provided list and reply ONLY with a valid JSON object: {"move":"<uci>","comment":"<short sentence>"}.',
     ];
     if (effort && isValidEffort(effort)) {
       args.push('--effort', effort);
@@ -870,6 +872,7 @@ async function invokeHarnessOnce({ harnessId, binaryPath, model, effort, prompt,
 /**
  * Request a validated chess move from the selected AI harness & model.
  * Automatically retries once if the model produces an illegal or unparseable move.
+ * If both attempts fail to produce a legal move, returns `{ resigned: true, ... }`.
  * @param {{
  *   harness: 'antigravity' | 'codex' | 'claude',
  *   model: string,
@@ -878,8 +881,9 @@ async function invokeHarnessOnce({ harnessId, binaryPath, model, effort, prompt,
  *   pgn?: string,
  * }} request
  * @param {AbortSignal} [signal]
+ * @param {typeof invokeHarnessOnce} [invokeImpl]
  */
-export async function requestHarnessMove(request, signal) {
+export async function requestHarnessMove(request, signal, invokeImpl = invokeHarnessOnce) {
   const { harness, model, effort, fen, pgn } = request || {};
 
   if (!isValidHarnessId(harness)) {
@@ -897,7 +901,8 @@ export async function requestHarnessMove(request, signal) {
     throw new Error('Position has no legal moves.');
   }
 
-  const binaryPath = await resolveHarnessBinary(harness);
+  const binaryPath =
+    invokeImpl === invokeHarnessOnce ? await resolveHarnessBinary(harness) : 'mock-cli';
   if (!binaryPath) {
     const meta = HARNESS_CATALOG[harness];
     throw new Error(`${meta.name} CLI (${meta.cliName}) is not installed.`);
@@ -908,6 +913,7 @@ export async function requestHarnessMove(request, signal) {
   const startedAt = Date.now();
 
   let previousInvalidMove;
+  const invalidMoves = [];
   const maxAttempts = 2;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -919,7 +925,7 @@ export async function requestHarnessMove(request, signal) {
       previousInvalidMove,
     });
 
-    const rawText = await invokeHarnessOnce({
+    const rawText = await invokeImpl({
       harnessId: harness,
       binaryPath,
       model: cleanModel,
@@ -931,6 +937,7 @@ export async function requestHarnessMove(request, signal) {
     const parsed = parseChessMoveResponse(rawText, legalMoves);
     if (parsed.ok) {
       return {
+        resigned: false,
         uci: parsed.uci,
         san: parsed.san,
         comment: parsed.comment || null,
@@ -942,10 +949,20 @@ export async function requestHarnessMove(request, signal) {
     }
 
     previousInvalidMove = parsed.rawMove || parsed.reason;
+    if (parsed.rawMove) {
+      invalidMoves.push(parsed.rawMove);
+    }
+
     if (attempt === maxAttempts) {
-      throw new Error(
-        `${HARNESS_CATALOG[harness].name} (${cleanModel}) failed to produce a legal move after ${maxAttempts} attempts: ${parsed.reason}`
-      );
+      return {
+        resigned: true,
+        reason: parsed.reason,
+        invalidMoves,
+        latencyMs: Date.now() - startedAt,
+        harness,
+        model: cleanModel,
+        retries: attempt - 1,
+      };
     }
   }
 

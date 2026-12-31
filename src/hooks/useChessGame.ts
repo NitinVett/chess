@@ -295,6 +295,35 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
       )
         .then((res) => {
           if (cancelled) return;
+          if (res.resigned) {
+            setState((prev) => {
+              if (prev.mode !== 'ai' || prev.manualOutcome) return prev;
+              const { chess: currentLive } = replayPosition(prev.initialFen, prev.movesUci);
+              if (currentLive.fen() !== liveFen) return prev;
+
+              const winner = prev.playerColor;
+              const loserLabel = winner === 'w' ? 'Black' : 'White';
+              const winnerLabel = winner === 'w' ? 'White' : 'Black';
+              const attempted =
+                res.invalidMoves.length > 0
+                  ? ` (${res.invalidMoves.join(', ')})`
+                  : '';
+
+              chessAudio.play('gameOver');
+              return {
+                ...prev,
+                viewPly: prev.movesUci.length,
+                manualOutcome: {
+                  status: 'over',
+                  result: winner === 'w' ? '1-0' : '0-1',
+                  reason: 'resignation',
+                  winner,
+                  detail: `${loserLabel} resigned after 2 illegal move attempts${attempted} — ${winnerLabel} wins`,
+                },
+              };
+            });
+            return;
+          }
           setAiLastThought({
             moveSan: res.san,
             comment: res.comment,

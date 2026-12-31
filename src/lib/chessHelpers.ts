@@ -178,6 +178,9 @@ export function computeGameOutcome(
 }
 
 export function outcomeReasonLabel(outcome: Exclude<GameOutcome, { status: 'playing' }>): string {
+  if (outcome.detail) {
+    return outcome.detail;
+  }
   switch (outcome.reason) {
     case 'checkmate':
       return outcome.winner === 'w' ? 'White wins by checkmate' : 'Black wins by checkmate';

@@ -45,15 +45,26 @@ export interface HarnessLoginSession {
   error: string | null;
 }
 
-export interface HarnessMoveResult {
-  uci: string;
-  san: string;
-  comment: string | null;
-  latencyMs: number;
-  harness: HarnessId;
-  model: string;
-  retries: number;
-}
+export type HarnessMoveResult =
+  | {
+      resigned?: false;
+      uci: string;
+      san: string;
+      comment: string | null;
+      latencyMs: number;
+      harness: HarnessId;
+      model: string;
+      retries: number;
+    }
+  | {
+      resigned: true;
+      reason: string;
+      invalidMoves: string[];
+      latencyMs: number;
+      harness: HarnessId;
+      model: string;
+      retries: number;
+    };
 
 export interface DifficultyConfig {
   id: DifficultyId;
@@ -83,6 +94,7 @@ export type GameOutcome =
       result: '1-0' | '0-1' | '1/2-1/2';
       reason: GameOverReason;
       winner: PlayerColor | null;
+      detail?: string;
     };
 
 export interface MoveRecord {
