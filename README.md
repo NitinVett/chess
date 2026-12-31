@@ -1,6 +1,6 @@
-# Nocturne Chess
+# Chess Agent Arena
 
-A browser-based chess studio built with **React**, **TypeScript**, **Tailwind CSS**, **`chess.js`**, and **Stockfish 18 WASM**—featuring inline position evaluation, an interactive AI Coach & Chat panel, and local AI opponent support through the **Antigravity (`agy`)**, **OpenAI Codex (`codex`)**, and **Claude Code (`claude`)** CLIs.
+Face local AI coding agents and **Stockfish 18 WASM** over the board—with inline position evaluation, an interactive AI Coach & Chat panel, and live move commentary powered by the **Antigravity (`agy`)**, **OpenAI Codex (`codex`)**, and **Claude Code (`claude`)** CLIs.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-191613?style=flat-square&logo=typescript&logoColor=d4a959)
 ![React](https://img.shields.io/badge/React-19-191613?style=flat-square&logo=react&logoColor=d4a959)
@@ -9,22 +9,22 @@ A browser-based chess studio built with **React**, **TypeScript**, **Tailwind CS
 ![Vitest](https://img.shields.io/badge/Tests-Vitest-191613?style=flat-square&logo=vitest&logoColor=d4a959)
 
 <p align="center">
-  <img src="docs/nocturne-salon-preview.png" alt="Nocturne Chess — Salon UI with inline Stockfish evaluation and AI Coach chat" width="100%" />
+  <img src="docs/chess-agent-arena-preview.png" alt="Chess Agent Arena — warm Salon UI with inline Stockfish evaluation and AI Coach chat" width="100%" />
 </p>
 
 ## Highlights
 
-- **Nocturne Salon Interface** — Warm espresso, walnut-and-parchment board, custom Staunton SVG pieces, drag-and-drop or click-to-move interaction, inline promotion picker, keyboard history navigation, and synthesized Web Audio move cues.
+- **Local AI Agent Opponents** — Connect your locally installed `agy`, `codex`, or `claude` CLI to play against frontier LLMs with configurable thinking effort (`Fast` / `Balanced` / `Deep`), move commentary, and automatic legal-move validation with retry-and-resign rules.
 - **Inline Stockfish 18 WASM** — Play against 5 curated strength tiers (`~800` to full-strength `Max`) and toggle live multi-PV analysis, vertical evaluation bar, and best-move arrows directly on the main board without switching tabs.
-- **Local AI Harness Opponents** — Connect your locally installed `agy`, `codex`, or `claude` CLI to play against frontier models with selectable thinking effort (`Fast` / `Balanced` / `Deep`), move commentary, and automatic legal-move validation with retry-and-resign rules.
-- **AI Coach & Match Chat** — Full-height conversation column capturing move-by-move opponent commentary (with clickable move tags to jump to any ply) alongside live position-aware coaching prompts (`Hint`, `Threats`, `Best plan`) and clickable candidate moves.
+- **AI Coach & Match Chat** — Full-height conversation column logging move-by-move opponent commentary (with clickable move pills to jump to any ply) alongside live position-aware coaching prompts (`Hint`, `Threats`, `Best plan`) and clickable candidate moves.
+- **Warm Salon Interface** — Espresso, walnut-and-parchment board, custom Staunton SVG pieces, drag-and-drop or click-to-move interaction, inline promotion picker, keyboard history navigation, and synthesized Web Audio cues.
 - **FEN & PGN Support** — Load custom FEN positions, import PGN games, step through history with arrow keys, and copy FEN or PGN with one click.
 
 ## Architecture
 
 ```text
 ├── src/
-│   ├── App.tsx                     # Tabless Salon workspace, header, and inline engine toggle
+│   ├── App.tsx                     # Unified workspace, tabless header, and inline engine toggle
 │   ├── components/
 │   │   ├── ChessBoard.tsx          # Interactive 8x8 board, drag/drop, promotion, best-move arrow
 │   │   ├── CoachChatPanel.tsx      # AI Coach & match commentary chat feed + composer

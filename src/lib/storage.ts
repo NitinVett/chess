@@ -2,12 +2,15 @@ import { Chess } from 'chess.js';
 import type { PersistedState } from '../types/chess';
 import { STANDARD_START_FEN } from './chessHelpers';
 
-const STORAGE_KEY = 'nocturne-chess:v1';
+const STORAGE_KEY = 'chess-agent-arena:v1';
+const LEGACY_STORAGE_KEY = 'nocturne-chess:v1';
 
 export function loadPersistedState(): PersistedState | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     if (parsed.version !== 1) return null;

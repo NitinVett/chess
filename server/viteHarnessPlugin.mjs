@@ -20,7 +20,7 @@ export function chessHarnessPlugin() {
   };
 
   return {
-    name: 'nocturne-chess-harness-bridge',
+    name: 'chess-agent-arena-harness-bridge',
     configureServer(server) {
       attachMiddleware(server.middlewares);
     },

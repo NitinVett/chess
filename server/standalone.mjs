@@ -49,5 +49,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Nocturne Chess server + AI harness bridge running at http://127.0.0.1:${PORT}`);
+  console.log(`Chess Agent Arena server + AI harness bridge running at http://127.0.0.1:${PORT}`);
 });

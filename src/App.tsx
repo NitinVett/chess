@@ -103,13 +103,13 @@ export default function App() {
 
   return (
     <div className="salon-canvas flex min-h-screen flex-col text-[#f4ede2]">
-      {/* Clean Tabless Nocturne Salon Header */}
+      {/* Clean Tabless Salon Header */}
       <header className="sticky top-0 z-30 border-b border-[#e8d5b5]/10 bg-[#110f0d]/90 backdrop-blur-md">
         <div className="mx-auto flex h-15 max-w-[1320px] items-center justify-between gap-3 px-4 sm:px-6">
           {/* Brand + Live Move Status */}
           <div className="flex min-w-0 items-baseline gap-3">
-            <h1 className="font-serif-salon text-[24px] leading-none font-semibold tracking-[0.06em] text-[#f4ede2]">
-              NOCTURNE
+            <h1 className="font-serif-salon truncate text-[21px] leading-none font-semibold tracking-[0.05em] text-[#f4ede2] sm:text-[23px]">
+              CHESS AGENT ARENA
             </h1>
             <span className="hidden rounded-full border border-[#e8d5b5]/12 bg-[#191613] px-2.5 py-0.5 text-[11px] font-medium text-[#b2a695] sm:inline-flex">
               {game.records.length === 0
