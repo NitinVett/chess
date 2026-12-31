@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   Copy,
+  Cpu,
   ExternalLink,
   KeyRound,
   Loader2,
@@ -11,9 +13,7 @@ import {
   RefreshCw,
   Sparkles,
   Terminal,
-  AlertCircle,
   X,
-  Cpu,
 } from 'lucide-react';
 import type { HarnessId, HarnessInfo, HarnessLoginSession } from '../types/chess';
 
@@ -39,18 +39,18 @@ const HARNESS_VISUALS: Record<
   { accent: string; badgeBg: string; icon: typeof Sparkles }
 > = {
   antigravity: {
-    accent: 'text-[#8db7ff]',
-    badgeBg: 'bg-[#1c2638] ring-[#5e96ff]/30',
+    accent: 'text-[#e5c27b]',
+    badgeBg: 'bg-[#282118] ring-[#d4a959]/35',
     icon: Sparkles,
   },
   codex: {
-    accent: 'text-[#7be0b5]',
-    badgeBg: 'bg-[#182a23] ring-[#42c28d]/30',
+    accent: 'text-[#9bd3a8]',
+    badgeBg: 'bg-[#1c261f] ring-[#6ab07c]/30',
     icon: Terminal,
   },
   claude: {
-    accent: 'text-[#f0b07a]',
-    badgeBg: 'bg-[#2c2219] ring-[#df9458]/30',
+    accent: 'text-[#f0b484]',
+    badgeBg: 'bg-[#2c2118] ring-[#df9458]/35',
     icon: Cpu,
   },
 };
@@ -96,27 +96,27 @@ export function HarnessAuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[4px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Sign in with AI Harnesses"
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[6px] border border-white/10 bg-[#1b1a17] shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[14px] border border-[#d4a959]/35 bg-[#191613] shadow-[0_30px_80px_rgba(0,0,0,0.75)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-white/8 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-[#2a2824] ring-1 ring-white/10">
-              <KeyRound className="h-3.5 w-3.5 text-[#9cd358]" />
+        <div className="flex items-center justify-between border-b border-[#e8d5b5]/10 bg-gradient-to-b from-[#d4a959]/10 to-transparent px-5 py-3.5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-[#d4a959]/35 bg-[#251f19]">
+              <KeyRound className="h-4 w-4 text-[#e7c27a]" />
             </div>
             <div>
-              <h2 className="text-[14px] font-semibold text-[#f0ede6]">
-                AI Harness Sign-In
+              <h2 className="font-serif-salon text-[21px] leading-none font-semibold text-[#f4ede2]">
+                Local AI Harnesses
               </h2>
-              <p className="text-[11px] text-[#8e8a82]">
+              <p className="mt-1 text-[11.5px] text-[#9b8f7f]">
                 Connect Antigravity, Codex, or Claude Code to play against their models
               </p>
             </div>
@@ -128,7 +128,7 @@ export function HarnessAuthModal({
               onClick={onRefresh}
               disabled={refreshing}
               title="Refresh harness status"
-              className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#282622] px-2.5 py-1.5 text-[11px] font-medium text-[#d5d1c8] transition-colors hover:bg-[#34322d] hover:text-white disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[7px] border border-[#e8d5b5]/12 bg-[#221d18] px-2.5 py-1.5 text-[11.5px] font-medium text-[#dfd5c7] transition-colors hover:border-[#d4a959]/40 hover:text-white disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               Refresh
@@ -137,7 +137,7 @@ export function HarnessAuthModal({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="rounded-[4px] p-1.5 text-[#8e8a82] transition-colors hover:bg-white/8 hover:text-white"
+              className="rounded-[7px] p-1.5 text-[#9b8f7f] transition-colors hover:bg-[#26201a] hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
@@ -145,20 +145,20 @@ export function HarnessAuthModal({
         </div>
 
         {/* Body */}
-        <div className="chess-scroll flex-1 space-y-3 overflow-y-auto p-4">
+        <div className="chess-scroll flex-1 space-y-3 overflow-y-auto p-5">
           {bridgeError && (
-            <div className="flex items-start gap-2.5 rounded-[4px] border border-[#b5524b]/40 bg-[#2d1e1d] p-3 text-[12px] text-[#f0b9b5]">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#e0746c]" />
+            <div className="flex items-start gap-2.5 rounded-[8px] border border-[#c96a62]/40 bg-[#2c1b1a] p-3 text-[12px] text-[#f2bbb7]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#e4867e]" />
               <div>
-                <p className="font-semibold text-[#ffd4d1]">Local harness bridge not reachable</p>
+                <p className="font-semibold text-[#ffd7d4]">Local harness bridge not reachable</p>
                 <p className="mt-0.5 text-[11px] text-[#dfb1ad]">{bridgeError}</p>
               </div>
             </div>
           )}
 
           {loading && harnesses.length === 0 ? (
-            <div className="flex items-center justify-center gap-2 py-12 text-[12px] text-[#9b978e]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#8cc449]" />
+            <div className="flex items-center justify-center gap-2 py-12 text-[12.5px] text-[#9b8f7f]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#d4a959]" />
               Detecting installed CLI harnesses...
             </div>
           ) : (
@@ -173,58 +173,53 @@ export function HarnessAuthModal({
               return (
                 <div
                   key={harness.id}
-                  className={`rounded-[5px] border bg-[#211f1c] p-3.5 transition-colors ${
-                    harness.authenticated
-                      ? 'border-[#629924]/35'
-                      : 'border-white/8'
+                  className={`rounded-[10px] border bg-[#221d18] p-4 transition-colors ${
+                    harness.authenticated ? 'border-[#d4a959]/35' : 'border-[#e8d5b5]/10'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    {/* Left: identity & status */}
                     <div className="flex min-w-0 items-start gap-3">
                       <div
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] ring-1 ${visual.badgeBg}`}
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] ring-1 ${visual.badgeBg}`}
                       >
                         <Icon className={`h-4 w-4 ${visual.accent}`} />
                       </div>
 
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[13.5px] font-semibold text-[#f0ede6]">
+                          <span className="text-[14px] font-semibold text-[#f4ede2]">
                             {harness.name}
                           </span>
-                          <span className="font-mono-chess rounded bg-[#2c2a26] px-1.5 py-0.5 text-[10px] text-[#a5a198]">
+                          <span className="font-mono-chess rounded bg-[#161310] px-1.5 py-0.5 text-[10px] text-[#b2a695]">
                             {harness.cliName}
                           </span>
 
                           {!harness.installed ? (
-                            <span className="inline-flex items-center gap-1 rounded bg-[#2c2a26] px-1.5 py-0.5 text-[10.5px] font-medium text-[#9b978e]">
+                            <span className="inline-flex items-center gap-1 rounded bg-[#2b251e] px-1.5 py-0.5 text-[10.5px] font-medium text-[#9b8f7f]">
                               Not installed
                             </span>
                           ) : harness.authenticated ? (
-                            <span className="inline-flex items-center gap-1 rounded bg-[#629924]/20 px-1.5 py-0.5 text-[10.5px] font-semibold text-[#a5de62]">
+                            <span className="inline-flex items-center gap-1 rounded bg-[#86b96d]/18 px-1.5 py-0.5 text-[10.5px] font-semibold text-[#a7d88f]">
                               <CheckCircle2 className="h-3 w-3" />
                               Signed in
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded bg-[#5c4820]/40 px-1.5 py-0.5 text-[10.5px] font-medium text-[#e5c070]">
+                            <span className="inline-flex items-center gap-1 rounded bg-[#d4a959]/18 px-1.5 py-0.5 text-[10.5px] font-medium text-[#ebd09c]">
                               Signed out
                             </span>
                           )}
                         </div>
 
-                        <p className="mt-1 text-[11.5px] text-[#9b978e]">
-                          {harness.description}
-                        </p>
+                        <p className="mt-1 text-[11.5px] text-[#a59988]">{harness.description}</p>
 
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#8a867e]">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#8d8170]">
                           {harness.accountLabel && (
-                            <span className="text-[#d2cfc7]">
+                            <span className="text-[#ded3c3]">
                               Account: <strong className="font-medium">{harness.accountLabel}</strong>
                             </span>
                           )}
                           {harness.version && (
-                            <span className="font-mono-chess text-[10.5px] text-[#7a7770]">
+                            <span className="font-mono-chess text-[10.5px] text-[#7c7162]">
                               {harness.version}
                             </span>
                           )}
@@ -232,7 +227,6 @@ export function HarnessAuthModal({
                       </div>
                     </div>
 
-                    {/* Right: auth actions */}
                     <div className="flex shrink-0 items-center gap-1.5">
                       {harness.installed && harness.authenticated && (
                         <>
@@ -242,10 +236,10 @@ export function HarnessAuthModal({
                               onSelectForPlay(harness.id, harness.defaultModel);
                               onClose();
                             }}
-                            className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors ${
+                            className={`inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-[11.5px] font-semibold transition-all ${
                               isSelected
-                                ? 'bg-[#629924] text-white hover:bg-[#71ad2c]'
-                                : 'bg-[#2e2c28] text-[#e6e3dc] hover:bg-[#3a3732]'
+                                ? 'bg-gradient-to-br from-[#d8ae60] to-[#b68838] text-[#16110b] hover:brightness-108'
+                                : 'border border-[#d4a959]/35 bg-[#d4a959]/15 text-[#f6dfb1] hover:bg-[#d4a959]/25'
                             }`}
                           >
                             Use in Game
@@ -257,7 +251,7 @@ export function HarnessAuthModal({
                                 disabled={isBusy}
                                 onClick={() => onStartLogin('claude', 'console')}
                                 title="Switch to Anthropic Console API billing (recommended over consumer subscription)"
-                                className="rounded-[4px] bg-[#2c2a26] px-2.5 py-1.5 text-[11.5px] font-medium text-[#c8c5be] transition-colors hover:bg-[#383530] hover:text-white disabled:opacity-50"
+                                className="rounded-[7px] border border-[#e8d5b5]/12 bg-[#2a241d] px-2.5 py-1.5 text-[11.5px] font-medium text-[#d5c9b8] transition-colors hover:border-[#d4a959]/40 hover:text-white disabled:opacity-50"
                               >
                                 Console API
                               </button>
@@ -267,7 +261,7 @@ export function HarnessAuthModal({
                             disabled={isBusy}
                             onClick={() => onLogout(harness.id)}
                             title={`Sign out of ${harness.name}`}
-                            className="inline-flex items-center gap-1 rounded-[4px] bg-[#2a2824] px-2.5 py-1.5 text-[11.5px] font-medium text-[#c8c5be] transition-colors hover:bg-[#3c2a29] hover:text-[#f2b3ae] disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-[7px] border border-[#e8d5b5]/10 bg-[#2a241d] px-2.5 py-1.5 text-[11.5px] font-medium text-[#cfc3b2] transition-colors hover:border-[#c96a62]/45 hover:bg-[#382321] hover:text-[#f5bbb6] disabled:opacity-50"
                           >
                             {isBusy ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -288,7 +282,7 @@ export function HarnessAuthModal({
                                 disabled={isBusy}
                                 onClick={() => onStartLogin('claude', 'console')}
                                 title="Sign in with Anthropic Console API billing (recommended)"
-                                className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#629924] px-3 py-1.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#71ad2c] disabled:opacity-50"
+                                className="inline-flex items-center gap-1.5 rounded-[7px] bg-gradient-to-br from-[#d8ae60] to-[#b68838] px-3 py-1.5 text-[11.5px] font-bold text-[#16110b] transition-all hover:brightness-108 disabled:opacity-50"
                               >
                                 {isBusy ? (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -302,7 +296,7 @@ export function HarnessAuthModal({
                                 disabled={isBusy}
                                 onClick={() => onStartLogin('claude', 'claudeai')}
                                 title="Sign in with your personal Claude.ai subscription (local personal use only)"
-                                className="rounded-[4px] bg-[#2c2a26] px-2.5 py-1.5 text-[11px] font-medium text-[#c8c5be] transition-colors hover:bg-[#383530] hover:text-white disabled:opacity-50"
+                                className="rounded-[7px] border border-[#e8d5b5]/12 bg-[#2a241d] px-2.5 py-1.5 text-[11.5px] font-medium text-[#d5c9b8] transition-colors hover:border-[#d4a959]/40 hover:text-white disabled:opacity-50"
                               >
                                 Claude.ai
                               </button>
@@ -313,7 +307,7 @@ export function HarnessAuthModal({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => onStartLogin(harness.id)}
-                                className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#629924] px-3 py-1.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#71ad2c] disabled:opacity-50"
+                                className="inline-flex items-center gap-1.5 rounded-[7px] bg-gradient-to-br from-[#d8ae60] to-[#b68838] px-3 py-1.5 text-[11.5px] font-bold text-[#16110b] transition-all hover:brightness-108 disabled:opacity-50"
                               >
                                 {isBusy ? (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -328,7 +322,7 @@ export function HarnessAuthModal({
                                   disabled={isBusy}
                                   onClick={() => onStartLogin('codex', 'device')}
                                   title="Sign in with a one-time device code"
-                                  className="rounded-[4px] bg-[#2c2a26] px-2.5 py-1.5 text-[11px] font-medium text-[#c8c5be] transition-colors hover:bg-[#383530] hover:text-white disabled:opacity-50"
+                                  className="rounded-[7px] border border-[#e8d5b5]/12 bg-[#2a241d] px-2.5 py-1.5 text-[11.5px] font-medium text-[#d5c9b8] transition-colors hover:border-[#d4a959]/40 hover:text-white disabled:opacity-50"
                                 >
                                   Device Code
                                 </button>
@@ -342,7 +336,7 @@ export function HarnessAuthModal({
                         <button
                           type="button"
                           onClick={() => onCancelLogin(harness.id)}
-                          className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#3a2a28] px-2.5 py-1.5 text-[11.5px] font-medium text-[#f2b3ae] transition-colors hover:bg-[#4a3230]"
+                          className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#3a2624] px-2.5 py-1.5 text-[11.5px] font-medium text-[#f4bbb6] transition-colors hover:bg-[#4a302d]"
                         >
                           Cancel Login
                         </button>
@@ -350,30 +344,27 @@ export function HarnessAuthModal({
                     </div>
                   </div>
 
-                  {/* Active OAuth login banner */}
                   {isLoggingIn && (
-                    <div className="mt-3 rounded-[4px] border border-[#629924]/30 bg-[#181b15] p-2.5 text-[11.5px]">
-                      <div className="flex items-center gap-2 text-[#a5de62]">
+                    <div className="mt-3 rounded-[8px] border border-[#d4a959]/30 bg-[#171410] p-2.5 text-[11.5px]">
+                      <div className="flex items-center gap-2 text-[#e9c57e]">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        <span className="font-medium">
-                          Waiting for browser sign-in to finish...
-                        </span>
+                        <span className="font-medium">Waiting for browser sign-in to finish...</span>
                       </div>
                       {session.verificationUrl && (
                         <a
                           href={session.verificationUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#8db7ff] underline decoration-[#8db7ff]/40 hover:text-[#b2ceff]"
+                          className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#f4d799] underline decoration-[#d4a959]/40 hover:text-white"
                         >
                           Open sign-in page
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       )}
                       {session.deviceCode && (
-                        <div className="mt-1.5 flex items-center gap-2 text-[11.5px] text-[#e6e3dc]">
+                        <div className="mt-1.5 flex items-center gap-2 text-[11.5px] text-[#f4ede2]">
                           <span>Device code:</span>
-                          <code className="font-mono-chess rounded bg-[#2a2824] px-2 py-0.5 font-bold tracking-wider text-white">
+                          <code className="font-mono-chess rounded bg-[#2a241d] px-2 py-0.5 font-bold tracking-wider text-white">
                             {session.deviceCode}
                           </code>
                         </div>
@@ -381,42 +372,40 @@ export function HarnessAuthModal({
                     </div>
                   )}
 
-                  {/* Failed login feedback */}
                   {session?.state === 'failed' && session.error && !harness.authenticated && (
-                    <div className="mt-2.5 rounded-[4px] border border-[#b5524b]/35 bg-[#2a1d1c] px-2.5 py-2 text-[11px] text-[#e7a7a2]">
+                    <div className="mt-2.5 rounded-[8px] border border-[#c96a62]/35 bg-[#2a1b1a] px-2.5 py-2 text-[11px] text-[#ebb0ab]">
                       {session.error}
                     </div>
                   )}
 
-                  {/* Install helper when CLI is missing */}
                   {!harness.installed && (
-                    <div className="mt-3 rounded-[4px] bg-[#181614] p-2.5 ring-1 ring-white/6">
+                    <div className="mt-3 rounded-[8px] border border-[#e8d5b5]/10 bg-[#15120f] p-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10.5px] font-medium text-[#9b978e]">
+                        <span className="text-[10.5px] font-medium text-[#9b8f7f]">
                           Install {harness.name} CLI, then click Refresh:
                         </span>
                         <a
                           href={harness.docsUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[10.5px] text-[#8db7ff] hover:underline"
+                          className="inline-flex items-center gap-1 text-[10.5px] text-[#e7c27a] hover:underline"
                         >
                           Docs
                           <ExternalLink className="h-2.5 w-2.5" />
                         </a>
                       </div>
                       <div className="mt-1.5 flex items-center gap-2">
-                        <code className="font-mono-chess flex-1 overflow-x-auto rounded bg-[#24221f] px-2 py-1 text-[11px] text-[#e0ddd5]">
+                        <code className="font-mono-chess flex-1 overflow-x-auto rounded bg-[#221d18] px-2 py-1 text-[11px] text-[#e6dccd]">
                           {harness.installCommand}
                         </code>
                         <button
                           type="button"
                           onClick={() => copyCommand(harness.id, harness.installCommand)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded bg-[#2e2c28] px-2 py-1 text-[11px] font-medium text-[#d8d5cd] hover:bg-[#3b3833] hover:text-white"
+                          className="inline-flex shrink-0 items-center gap-1 rounded bg-[#2d261f] px-2 py-1 text-[11px] font-medium text-[#e0d6c7] hover:bg-[#3a3128] hover:text-white"
                         >
                           {copiedId === harness.id ? (
                             <>
-                              <Check className="h-3 w-3 text-[#8cc449]" />
+                              <Check className="h-3 w-3 text-[#d4a959]" />
                               Copied
                             </>
                           ) : (
@@ -430,18 +419,17 @@ export function HarnessAuthModal({
                     </div>
                   )}
 
-                  {/* Model pills preview */}
                   <div className="mt-2.5 flex flex-wrap items-center gap-1">
                     {harness.models.slice(0, 5).map((m) => (
                       <span
                         key={m.id}
-                        className="rounded bg-[#282622] px-1.5 py-0.5 text-[10px] text-[#9b978e]"
+                        className="rounded bg-[#171410] px-1.5 py-0.5 text-[10px] text-[#a39786]"
                       >
                         {m.label}
                       </span>
                     ))}
                     {harness.models.length > 5 && (
-                      <span className="text-[10px] text-[#7a7770]">
+                      <span className="text-[10px] text-[#7c7162]">
                         +{harness.models.length - 5} more
                       </span>
                     )}
@@ -453,14 +441,14 @@ export function HarnessAuthModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-white/8 bg-[#181714] px-4 py-2.5 text-[11px] text-[#7e7a72]">
+        <div className="flex items-center justify-between border-t border-[#e8d5b5]/10 bg-[#14110e] px-5 py-3 text-[11px] text-[#847868]">
           <span>
             Local single-user play only. Credentials stay inside each CLI&apos;s local keyring and are never uploaded.
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[4px] bg-[#2c2a26] px-3 py-1 text-[11.5px] font-medium text-[#e6e3dc] hover:bg-[#393631]"
+            className="rounded-[7px] border border-[#e8d5b5]/14 bg-[#221d18] px-3.5 py-1 text-[11.5px] font-medium text-[#f4ede2] hover:border-[#d4a959]/40"
           >
             Done
           </button>

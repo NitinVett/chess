@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PieceSymbol, Square } from 'chess.js';
+import type { Chess, PieceSymbol, Square } from 'chess.js';
 import { chessAudio } from '../lib/audio';
 import {
   STANDARD_START_FEN,
@@ -7,8 +7,12 @@ import {
   computeGameOutcome,
   computeMaterialSummary,
   findKingSquare,
+  formatEvalScore,
+  formatPvLineWithNumbers,
   getDifficultyConfig,
   getSoundForMove,
+  getStartingMoveNumber,
+  outcomeReasonLabel,
   parsePgnToStartAndMoves,
   parseUciMove,
   replayPosition,
@@ -18,9 +22,9 @@ import { stockfishEngine } from '../lib/stockfishEngine';
 import { getHarnessLabel, requestHarnessMoveApi } from '../lib/harnessClient';
 import { loadPersistedState, savePersistedState } from '../lib/storage';
 import type {
+  ChatMessage,
   DifficultyId,
   EngineAnalysis,
-  GameMode,
   GameOutcome,
   HarnessEffort,
   HarnessId,
@@ -38,6 +42,22 @@ export interface AiThoughtInfo {
   model: string;
   harness: HarnessId;
   latencyMs: number;
+}
+
+function makeMessageId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function formatMoveLabel(
+  initialFen: string,
+  plyIndex1Based: number,
+  color: PlayerColor,
+  san: string
+): string {
+  const start = getStartingMoveNumber(initialFen);
+  const startOffset = start.turn === 'b' ? 1 : 0;
+  const moveNum = start.moveNumber + Math.floor((plyIndex1Based - 1 + startOffset) / 2);
+  return color === 'w' ? `${moveNum}. ${san}` : `${moveNum}... ${san}`;
 }
 
 function resolveSideChoice(choice: SideChoice): PlayerColor {
@@ -70,18 +90,129 @@ function getInitialState(): PersistedState {
   };
 }
 
+/**
+ * Local position-aware coach reply powered by chess.js + live Stockfish analysis.
+ * Structured so an async LLM coaching endpoint (/api/harnesses/coach) can be swapped in cleanly later.
+ */
+function buildLocalCoachReply(
+  prompt: string,
+  chess: Chess,
+  analysis: EngineAnalysis | null,
+  engineEnabled: boolean
+): Omit<ChatMessage, 'id' | 'timestamp'> {
+  const lower = prompt.toLowerCase();
+  const sideToMove = chess.turn() === 'w' ? 'White' : 'Black';
+  const topLine = analysis?.lines[0] ?? null;
+  const secondLine = analysis?.lines[1] ?? null;
+  const inCheck = chess.inCheck();
+
+  if (chess.isGameOver()) {
+    const outcome = computeGameOutcome(chess);
+    return {
+      role: 'coach',
+      text:
+        outcome.status === 'over'
+          ? `This position is finished (${outcome.result} — ${outcomeReasonLabel(outcome)}). Step back in the move ribbon below to inspect earlier moments.`
+          : 'This position has no legal moves remaining.',
+    };
+  }
+
+  const bestSan = topLine?.pvSan[0];
+  const bestUci = topLine?.bestMoveUci;
+  const evalText = topLine ? formatEvalScore(topLine.scoreType, topLine.score) : null;
+  const formattedPv = topLine ? formatPvLineWithNumbers(chess.fen(), topLine.pvSan.slice(0, 5)) : '';
+
+  if (lower.includes('hint')) {
+    if (bestUci && bestSan) {
+      const parsed = parseUciMove(bestUci);
+      const piece = parsed ? chess.get(parsed.from) : null;
+      const pieceNames: Record<PieceSymbol, string> = {
+        p: 'pawn',
+        n: 'knight',
+        b: 'bishop',
+        r: 'rook',
+        q: 'queen',
+        k: 'king',
+      };
+      const pieceHint = piece ? `your ${pieceNames[piece.type]} on ${parsed?.from}` : 'an active piece';
+      return {
+        role: 'coach',
+        text: inCheck
+          ? `${sideToMove} is in check—look closely at ${pieceHint} to resolve the threat cleanly.`
+          : `Look at ${pieceHint}. Stockfish evaluates this position at ${evalText ?? '0.0'} and favors a move starting from ${parsed?.from ?? 'that square'}. Click the move chip below if you want the exact line.`,
+        suggestedSan: bestSan,
+        suggestedUci: bestUci,
+      };
+    }
+    return {
+      role: 'coach',
+      text: engineEnabled
+        ? 'Stockfish is still evaluating this position—give it a moment and ask again for a hint.'
+        : 'Toggle Stockfish ON in the top bar for live engine hints and best-move arrows.',
+    };
+  }
+
+  if (lower.includes('threat')) {
+    const captures = chess
+      .moves({ verbose: true })
+      .filter((m) => m.captured)
+      .slice(0, 3)
+      .map((m) => m.san);
+    const captureText =
+      captures.length > 0
+        ? `Immediate tactical captures available for ${sideToMove}: ${captures.join(', ')}.`
+        : `No immediate direct captures for ${sideToMove} on this turn.`;
+
+    if (topLine && bestSan && bestUci) {
+      return {
+        role: 'coach',
+        text: `${inCheck ? `${sideToMove} is currently in check. ` : ''}${captureText} The sharpest continuation is ${formattedPv} (${evalText}).`,
+        suggestedSan: bestSan,
+        suggestedUci: bestUci,
+      };
+    }
+    return {
+      role: 'coach',
+      text: `${inCheck ? `${sideToMove} is currently in check. ` : ''}${captureText} Enable Stockfish in the top bar to see deep tactical threats.`,
+    };
+  }
+
+  // General plan / open question
+  if (topLine && bestSan && bestUci) {
+    const altNote =
+      secondLine && secondLine.pvSan[0]
+        ? ` An alternative is ${secondLine.pvSan[0]} (${formatEvalScore(secondLine.scoreType, secondLine.score)}).`
+        : '';
+    return {
+      role: 'coach',
+      text: `Current evaluation is ${evalText} (depth ${topLine.depth}) with ${sideToMove} to move. Top line: ${formattedPv}.${altNote}`,
+      suggestedSan: bestSan,
+      suggestedUci: bestUci,
+    };
+  }
+
+  return {
+    role: 'coach',
+    text: engineEnabled
+      ? `Evaluating ${sideToMove}'s position with Stockfish—ask again in a second for candidate lines.`
+      : `${sideToMove} is to move. Toggle Stockfish ON in the header for live evaluation and candidate moves (full interactive LLM coaching will plug right into this chat next).`,
+  };
+}
+
 export function useChessGame(harnesses?: HarnessInfo[]) {
   const [state, setState] = useState<PersistedState>(() => getInitialState());
   const [aiThinking, setAiThinking] = useState(false);
   const [aiThinkingElapsedSec, setAiThinkingElapsedSec] = useState(0);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiLastThought, setAiLastThought] = useState<AiThoughtInfo | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [aiRetryNonce, setAiRetryNonce] = useState(0);
   const [engineStatus, setEngineStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [engineError, setEngineError] = useState<string | undefined>(undefined);
   const [analysis, setAnalysis] = useState<EngineAnalysis | null>(null);
 
   const harnessAbortRef = useRef<AbortController | null>(null);
+  const lastOutcomeLoggedRef = useRef<string | null>(null);
 
   const abortHarnessRequest = useCallback(() => {
     if (harnessAbortRef.current) {
@@ -90,7 +221,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     }
   }, []);
 
-  // Track latest viewPly inside async callbacks without stale closures
+  // Track latest state inside async callbacks without stale closures
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -122,7 +253,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
   const safeViewPly = Math.max(0, Math.min(records.length, state.viewPly));
   const isViewingHistory = safeViewPly < records.length;
 
-  // Reconstruct viewed position (for board display, captured material, and analysis)
+  // Reconstruct viewed position (for board display, captured material, and inline analysis)
   const { chess: viewedChess } = useMemo(() => {
     if (!isViewingHistory) return { chess: liveChess };
     return replayPosition(state.initialFen, state.movesUci.slice(0, safeViewPly));
@@ -154,28 +285,33 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     return findKingSquare(viewedChess, viewedChess.turn());
   }, [viewedChess]);
 
+  // Log game completion into the chat stream once per outcome
+  useEffect(() => {
+    if (liveOutcome.status !== 'over') {
+      lastOutcomeLoggedRef.current = null;
+      return;
+    }
+    const key = `${records.length}:${liveOutcome.result}:${liveOutcome.reason}`;
+    if (lastOutcomeLoggedRef.current === key) return;
+    lastOutcomeLoggedRef.current = key;
+    setChatMessages((prev) => [
+      ...prev,
+      {
+        id: makeMessageId(),
+        role: 'system',
+        text: `${liveOutcome.result} — ${outcomeReasonLabel(liveOutcome)}.`,
+        ply: records.length,
+        timestamp: Date.now(),
+      },
+    ]);
+  }, [liveOutcome, records.length]);
+
   // Determine whether the user is allowed to make a move on the board right now
   const canInteract = useMemo(() => {
-    if (state.mode === 'analysis') {
-      // Analysis allows playing from any viewed ply (truncates future moves)
-      return !viewedChess.isGameOver();
-    }
-    // View-only history in Play vs AI and Local Pass-and-Play
     if (isViewingHistory) return false;
     if (liveOutcome.status === 'over') return false;
-    if (state.mode === 'ai') {
-      return liveChess.turn() === state.playerColor && !aiThinking;
-    }
-    return true;
-  }, [
-    state.mode,
-    state.playerColor,
-    viewedChess,
-    isViewingHistory,
-    liveOutcome.status,
-    liveChess,
-    aiThinking,
-  ]);
+    return liveChess.turn() === state.playerColor && !aiThinking;
+  }, [state.playerColor, isViewingHistory, liveOutcome.status, liveChess, aiThinking]);
 
   // Track elapsed thinking seconds for AI harness moves
   useEffect(() => {
@@ -198,10 +334,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     () => buildPgn(state.initialFen, state.movesUci),
     [state.initialFen, state.movesUci]
   );
-  const isAiTurn =
-    state.mode === 'ai' &&
-    liveOutcome.status === 'playing' &&
-    liveTurn !== state.playerColor;
+  const isAiTurn = liveOutcome.status === 'playing' && liveTurn !== state.playerColor;
 
   const selectedHarness = useMemo(
     () => harnesses?.find((h) => h.id === state.harnessId),
@@ -221,9 +354,10 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     let cancelled = false;
     setAiError(null);
 
-    const applyBestUci = (bestUci: string) => {
+    const applyBestUci = (bestUci: string): { ply: number; san: string; color: PlayerColor } | null => {
+      let appliedInfo: { ply: number; san: string; color: PlayerColor } | null = null;
       setState((prev) => {
-        if (prev.mode !== 'ai' || prev.manualOutcome) return prev;
+        if (prev.manualOutcome) return prev;
         const { chess: currentLive } = replayPosition(prev.initialFen, prev.movesUci);
         if (currentLive.fen() !== liveFen) return prev;
 
@@ -250,6 +384,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
             fenAfter: currentLive.fen(),
           };
           chessAudio.play(getSoundForMove(record, currentLive));
+          appliedInfo = { ply: nextMoves.length, san: moved.san, color: moved.color };
 
           return {
             ...prev,
@@ -260,14 +395,14 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
           return prev;
         }
       });
+      return appliedInfo;
     };
 
     if (state.opponentKind === 'harness') {
-      // Wait cleanly if we already know the selected harness is not ready yet
       if (selectedHarnessInstalled === false) {
         setAiThinking(false);
         setAiError(
-          `${getHarnessLabel(state.harnessId)} CLI is not installed. Open Sign In to install it or switch harnesses.`
+          `${getHarnessLabel(state.harnessId)} CLI is not installed. Open Harnesses to install it or switch opponents.`
         );
         return;
       }
@@ -283,6 +418,10 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
       harnessAbortRef.current = controller;
       setAiThinking(true);
 
+      const nextPlyExpected = stateRef.current.movesUci.length + 1;
+      const moveColor: PlayerColor = liveTurn;
+      const initFenSnap = stateRef.current.initialFen;
+
       void requestHarnessMoveApi(
         {
           harness: state.harnessId,
@@ -297,7 +436,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
           if (cancelled) return;
           if (res.resigned) {
             setState((prev) => {
-              if (prev.mode !== 'ai' || prev.manualOutcome) return prev;
+              if (prev.manualOutcome) return prev;
               const { chess: currentLive } = replayPosition(prev.initialFen, prev.movesUci);
               if (currentLive.fen() !== liveFen) return prev;
 
@@ -305,9 +444,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
               const loserLabel = winner === 'w' ? 'Black' : 'White';
               const winnerLabel = winner === 'w' ? 'White' : 'Black';
               const attempted =
-                res.invalidMoves.length > 0
-                  ? ` (${res.invalidMoves.join(', ')})`
-                  : '';
+                res.invalidMoves.length > 0 ? ` (${res.invalidMoves.join(', ')})` : '';
 
               chessAudio.play('gameOver');
               return {
@@ -324,6 +461,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
             });
             return;
           }
+
           setAiLastThought({
             moveSan: res.san,
             comment: res.comment,
@@ -331,6 +469,23 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
             harness: res.harness,
             latencyMs: res.latencyMs,
           });
+
+          const moveLabel = formatMoveLabel(initFenSnap, nextPlyExpected, moveColor, res.san);
+          setChatMessages((prev) => [
+            ...prev,
+            {
+              id: makeMessageId(),
+              role: 'opponent',
+              text: res.comment?.trim() || `Played ${res.san}.`,
+              ply: nextPlyExpected,
+              moveLabel,
+              moveSan: res.san,
+              model: res.model,
+              latencyMs: res.latencyMs,
+              timestamp: Date.now(),
+            },
+          ]);
+
           applyBestUci(res.uci);
         })
         .catch((err: unknown) => {
@@ -357,7 +512,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
       };
     }
 
-    // Stockfish WASM path
+    // Stockfish WASM opponent path
     setAiThinking(true);
     const diffConfig = getDifficultyConfig(state.difficulty);
 
@@ -382,6 +537,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
   }, [
     isAiTurn,
     liveFen,
+    liveTurn,
     livePgn,
     state.opponentKind,
     state.difficulty,
@@ -394,18 +550,24 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     abortHarnessRequest,
   ]);
 
-  // Live Stockfish Analysis loop (Analysis mode only)
+  // Inline Stockfish Analysis loop (runs anytime Engine toggle is ON and Stockfish isn't busy making an AI move)
   const viewedFen = viewedChess.fen();
   const viewedIsGameOver = viewedChess.isGameOver();
   const viewedIsCheckmate = viewedChess.isCheckmate();
   const viewedTurn = viewedChess.turn();
+  const stockfishBusyWithOpponent = isAiTurn && state.opponentKind === 'stockfish';
 
   useEffect(() => {
-    if (state.mode !== 'analysis' || !state.analysisEngineEnabled) {
-      if (state.mode !== 'ai') {
+    if (!state.analysisEngineEnabled) {
+      if (!stockfishBusyWithOpponent) {
         stockfishEngine.stop();
       }
       setAnalysis(null);
+      return;
+    }
+
+    if (stockfishBusyWithOpponent) {
+      // Hold previous analysis briefly while Stockfish picks its opponent move (~300ms)
       return;
     }
 
@@ -416,7 +578,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
             multipv: 1,
             depth: 0,
             scoreType: 'mate' as const,
-            score: viewedTurn === 'w' ? -0.001 : 0.001, // handled cleanly via winner sign
+            score: viewedTurn === 'w' ? -1 : 1,
             pvUci: [],
             pvSan: [],
             bestMoveUci: '',
@@ -425,14 +587,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
       setAnalysis({
         fen: viewedFen,
         depth: 0,
-        lines: terminalLine
-          ? [
-              {
-                ...terminalLine,
-                score: viewedTurn === 'w' ? -1 : 1,
-              },
-            ]
-          : [],
+        lines: terminalLine ? [terminalLine] : [],
         isSearching: false,
       });
       return;
@@ -458,8 +613,8 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
       stockfishEngine.stop();
     };
   }, [
-    state.mode,
     state.analysisEngineEnabled,
+    stockfishBusyWithOpponent,
     viewedFen,
     viewedIsGameOver,
     viewedIsCheckmate,
@@ -467,61 +622,52 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
   ]);
 
   // Execute a player move from UI
-  const makeMove = useCallback(
-    (from: Square, to: Square, promotion?: PieceSymbol): boolean => {
-      const current = stateRef.current;
+  const makeMove = useCallback((from: Square, to: Square, promotion?: PieceSymbol): boolean => {
+    const current = stateRef.current;
 
-      // Determine base move list: truncate in analysis if viewing history, block in AI/local
-      const baseMoves =
-        current.mode === 'analysis'
-          ? current.movesUci.slice(0, current.viewPly)
-          : current.movesUci;
+    if (current.viewPly < current.movesUci.length) {
+      return false;
+    }
 
-      if (current.mode !== 'analysis' && current.viewPly < current.movesUci.length) {
-        return false;
-      }
+    const { chess } = replayPosition(current.initialFen, current.movesUci);
+    if (current.manualOutcome) return false;
+    if (chess.isGameOver()) return false;
+    if (chess.turn() !== current.playerColor) return false;
 
-      const { chess } = replayPosition(current.initialFen, baseMoves);
-      if (current.mode !== 'analysis' && current.manualOutcome) return false;
-      if (chess.isGameOver()) return false;
-      if (current.mode === 'ai' && chess.turn() !== current.playerColor) return false;
+    try {
+      const moved = chess.move({ from, to, promotion });
+      if (!moved) return false;
+      const uci = `${moved.from}${moved.to}${moved.promotion ?? ''}`;
+      const nextMoves = [...current.movesUci, uci];
 
-      try {
-        const moved = chess.move({ from, to, promotion });
-        if (!moved) return false;
-        const uci = `${moved.from}${moved.to}${moved.promotion ?? ''}`;
-        const nextMoves = [...baseMoves, uci];
+      const record: MoveRecord = {
+        ply: nextMoves.length,
+        san: moved.san,
+        uci,
+        from: moved.from,
+        to: moved.to,
+        piece: moved.piece,
+        color: moved.color,
+        captured: moved.captured,
+        promotion: moved.promotion,
+        flags: moved.flags,
+        fenAfter: chess.fen(),
+      };
+      chessAudio.play(getSoundForMove(record, chess));
 
-        const record: MoveRecord = {
-          ply: nextMoves.length,
-          san: moved.san,
-          uci,
-          from: moved.from,
-          to: moved.to,
-          piece: moved.piece,
-          color: moved.color,
-          captured: moved.captured,
-          promotion: moved.promotion,
-          flags: moved.flags,
-          fenAfter: chess.fen(),
-        };
-        chessAudio.play(getSoundForMove(record, chess));
+      setState((prev) => ({
+        ...prev,
+        movesUci: nextMoves,
+        viewPly: nextMoves.length,
+        manualOutcome: null,
+      }));
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
 
-        setState((prev) => ({
-          ...prev,
-          movesUci: nextMoves,
-          viewPly: nextMoves.length,
-          manualOutcome: null,
-        }));
-        return true;
-      } catch {
-        return false;
-      }
-    },
-    []
-  );
-
-  // Play a UCI move (e.g. clicking an engine line in Analysis mode)
+  // Play a UCI move (e.g. clicking an inline engine line or coach move chip)
   const playUciMove = useCallback(
     (uci: string): boolean => {
       const parsed = parseUciMove(uci);
@@ -531,51 +677,38 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     [makeMove]
   );
 
-  // Switch game mode
-  const setMode = useCallback((nextMode: GameMode) => {
-    stockfishEngine.stop();
-    abortHarnessRequest();
-    setAiThinking(false);
-    setAiError(null);
-    if (nextMode !== 'ai') {
-      setAiLastThought(null);
-    }
+  // Send a coaching prompt in the AI Coach & Chat panel
+  const sendCoachPrompt = useCallback(
+    (rawPrompt: string) => {
+      const text = rawPrompt.trim();
+      if (!text) return;
 
-    setState((prev) => {
-      if (prev.mode === nextMode) return prev;
-      if (nextMode === 'analysis') {
-        // Carry the current board game seamlessly into Analysis mode!
-        return {
-          ...prev,
-          mode: 'analysis',
-          manualOutcome: null,
-        };
-      }
-      if (nextMode === 'ai') {
-        const resolved = resolveSideChoice(prev.sideChoice);
-        return {
-          ...prev,
-          mode: 'ai',
-          initialFen: STANDARD_START_FEN,
-          movesUci: [],
-          viewPly: 0,
-          playerColor: resolved,
-          orientation: resolved,
-          manualOutcome: null,
-        };
-      }
-      // Local pass-and-play starts fresh on standard board
-      return {
-        ...prev,
-        mode: 'local',
-        initialFen: STANDARD_START_FEN,
-        movesUci: [],
-        viewPly: 0,
-        orientation: 'w',
-        manualOutcome: null,
+      const userMsg: ChatMessage = {
+        id: makeMessageId(),
+        role: 'user',
+        text,
+        ply: safeViewPly,
+        timestamp: Date.now(),
       };
-    });
-  }, [abortHarnessRequest]);
+
+      const replyPayload = buildLocalCoachReply(
+        text,
+        viewedChess,
+        analysis,
+        stateRef.current.analysisEngineEnabled
+      );
+
+      const coachMsg: ChatMessage = {
+        id: makeMessageId(),
+        ...replyPayload,
+        ply: safeViewPly,
+        timestamp: Date.now() + 1,
+      };
+
+      setChatMessages((prev) => [...prev, userMsg, coachMsg]);
+    },
+    [viewedChess, analysis, safeViewPly]
+  );
 
   // Start a new AI game with explicit difficulty & side choice
   const startNewAiGame = useCallback(
@@ -585,6 +718,8 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
       setAiThinking(false);
       setAiError(null);
       setAiLastThought(null);
+      setChatMessages([]);
+      lastOutcomeLoggedRef.current = null;
       const resolved = resolveSideChoice(sideChoice);
       setState((prev) => ({
         ...prev,
@@ -601,48 +736,6 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     },
     [abortHarnessRequest]
   );
-
-  const startNewLocalGame = useCallback(() => {
-    stockfishEngine.stop();
-    abortHarnessRequest();
-    setAiThinking(false);
-    setAiError(null);
-    setAiLastThought(null);
-    setState((prev) => ({
-      ...prev,
-      mode: 'local',
-      initialFen: STANDARD_START_FEN,
-      movesUci: [],
-      viewPly: 0,
-      orientation: 'w',
-      manualOutcome: null,
-    }));
-  }, [abortHarnessRequest]);
-
-  const resetAnalysisBoard = useCallback(() => {
-    stockfishEngine.stop();
-    abortHarnessRequest();
-    setState((prev) => ({
-      ...prev,
-      mode: 'analysis',
-      initialFen: STANDARD_START_FEN,
-      movesUci: [],
-      viewPly: 0,
-      manualOutcome: null,
-    }));
-  }, [abortHarnessRequest]);
-
-  const sendToAnalysis = useCallback(() => {
-    stockfishEngine.stop();
-    abortHarnessRequest();
-    setAiThinking(false);
-    setAiError(null);
-    setState((prev) => ({
-      ...prev,
-      mode: 'analysis',
-      manualOutcome: null,
-    }));
-  }, [abortHarnessRequest]);
 
   const setDifficulty = useCallback((difficulty: DifficultyId) => {
     setState((prev) => ({ ...prev, difficulty }));
@@ -696,12 +789,9 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     [abortHarnessRequest]
   );
 
-  const setHarnessEffort = useCallback(
-    (harnessEffort: HarnessEffort) => {
-      setState((prev) => ({ ...prev, harnessEffort }));
-    },
-    []
-  );
+  const setHarnessEffort = useCallback((harnessEffort: HarnessEffort) => {
+    setState((prev) => ({ ...prev, harnessEffort }));
+  }, []);
 
   const retryAiMove = useCallback(() => {
     setAiError(null);
@@ -711,13 +801,9 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
   // Takeback / Undo
   const canTakeback = useMemo(() => {
     if (state.movesUci.length === 0) return false;
-    if (state.mode === 'ai') {
-      // If player is Black and only White's first move has been played, there is no player move to undo
-      if (state.playerColor === 'b' && state.movesUci.length < 2) return false;
-      return true;
-    }
+    if (state.playerColor === 'b' && state.movesUci.length < 2) return false;
     return true;
-  }, [state.mode, state.movesUci.length, state.playerColor]);
+  }, [state.movesUci.length, state.playerColor]);
 
   const takeback = useCallback(() => {
     stockfishEngine.stop();
@@ -727,36 +813,11 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
 
     setState((prev) => {
       if (prev.movesUci.length === 0) return prev;
-
-      if (prev.mode === 'ai') {
-        const { chess: currentLive } = replayPosition(prev.initialFen, prev.movesUci);
-        // If it's currently player's turn (and game didn't end on player's move), undo 2 plies (AI + player).
-        // If AI is thinking or player just delivered checkmate/draw, undo 1 ply back to player's turn.
-        const isCurrentlyPlayerTurn = currentLive.turn() === prev.playerColor;
-        const pliesToRemove = isCurrentlyPlayerTurn ? 2 : 1;
-        if (prev.movesUci.length < pliesToRemove) return prev;
-        const nextMoves = prev.movesUci.slice(0, prev.movesUci.length - pliesToRemove);
-        return {
-          ...prev,
-          movesUci: nextMoves,
-          viewPly: nextMoves.length,
-          manualOutcome: null,
-        };
-      }
-
-      if (prev.mode === 'analysis') {
-        const targetLen = Math.max(0, prev.viewPly - 1);
-        const nextMoves = prev.movesUci.slice(0, targetLen);
-        return {
-          ...prev,
-          movesUci: nextMoves,
-          viewPly: nextMoves.length,
-          manualOutcome: null,
-        };
-      }
-
-      // Local pass-and-play: undo 1 ply
-      const nextMoves = prev.movesUci.slice(0, prev.movesUci.length - 1);
+      const { chess: currentLive } = replayPosition(prev.initialFen, prev.movesUci);
+      const isCurrentlyPlayerTurn = currentLive.turn() === prev.playerColor;
+      const pliesToRemove = isCurrentlyPlayerTurn ? 2 : 1;
+      if (prev.movesUci.length < pliesToRemove) return prev;
+      const nextMoves = prev.movesUci.slice(0, prev.movesUci.length - pliesToRemove);
       return {
         ...prev,
         movesUci: nextMoves,
@@ -764,7 +825,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
         manualOutcome: null,
       };
     });
-  }, []);
+  }, [abortHarnessRequest]);
 
   const resign = useCallback(() => {
     if (liveOutcome.status === 'over') return;
@@ -773,10 +834,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     setAiThinking(false);
     setAiError(null);
 
-    const loser: PlayerColor =
-      stateRef.current.mode === 'ai'
-        ? stateRef.current.playerColor
-        : liveChess.turn();
+    const loser: PlayerColor = stateRef.current.playerColor;
     const winner: PlayerColor = loser === 'w' ? 'b' : 'w';
 
     chessAudio.play('gameOver');
@@ -790,24 +848,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
         winner,
       },
     }));
-  }, [liveOutcome.status, liveChess]);
-
-  const agreeDraw = useCallback(() => {
-    if (liveOutcome.status === 'over') return;
-    stockfishEngine.stop();
-    setAiThinking(false);
-    chessAudio.play('gameOver');
-    setState((prev) => ({
-      ...prev,
-      viewPly: prev.movesUci.length,
-      manualOutcome: {
-        status: 'over',
-        result: '1/2-1/2',
-        reason: 'agreement',
-        winner: null,
-      },
-    }));
-  }, [liveOutcome.status]);
+  }, [liveOutcome.status, abortHarnessRequest]);
 
   // History navigation
   const goToPly = useCallback((ply: number) => {
@@ -857,41 +898,87 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     }));
   }, []);
 
-  const loadFen = useCallback((fen: string): { ok: true } | { ok: false; error: string } => {
-    const validated = validateFenString(fen);
-    if (!validated.ok) return validated;
+  const loadFen = useCallback(
+    (fen: string): { ok: true } | { ok: false; error: string } => {
+      const validated = validateFenString(fen);
+      if (!validated.ok) return validated;
 
-    stockfishEngine.stop();
-    setAiThinking(false);
-    setState((prev) => ({
-      ...prev,
-      mode: 'analysis',
-      initialFen: validated.fen,
-      movesUci: [],
-      viewPly: 0,
-      manualOutcome: null,
-    }));
-    return { ok: true };
-  }, []);
+      stockfishEngine.stop();
+      abortHarnessRequest();
+      setAiThinking(false);
+      setAiError(null);
+      setAiLastThought(null);
+      lastOutcomeLoggedRef.current = null;
 
-  const loadPgn = useCallback((pgn: string): { ok: true } | { ok: false; error: string } => {
-    const parsed = parsePgnToStartAndMoves(pgn);
-    if (!parsed) {
-      return { ok: false, error: 'Could not parse PGN. Check move notation or headers.' };
-    }
+      const { turn } = getStartingMoveNumber(validated.fen);
+      setChatMessages([
+        {
+          id: makeMessageId(),
+          role: 'system',
+          text: `Loaded custom FEN position (${turn === 'w' ? 'White' : 'Black'} to move). Inline Stockfish analysis enabled.`,
+          ply: 0,
+          timestamp: Date.now(),
+        },
+      ]);
 
-    stockfishEngine.stop();
-    setAiThinking(false);
-    setState((prev) => ({
-      ...prev,
-      mode: 'analysis',
-      initialFen: parsed.initialFen,
-      movesUci: parsed.movesUci,
-      viewPly: parsed.movesUci.length,
-      manualOutcome: null,
-    }));
-    return { ok: true };
-  }, []);
+      setState((prev) => ({
+        ...prev,
+        mode: 'ai',
+        initialFen: validated.fen,
+        movesUci: [],
+        viewPly: 0,
+        playerColor: turn,
+        orientation: turn,
+        analysisEngineEnabled: true,
+        manualOutcome: null,
+      }));
+      return { ok: true };
+    },
+    [abortHarnessRequest]
+  );
+
+  const loadPgn = useCallback(
+    (pgn: string): { ok: true } | { ok: false; error: string } => {
+      const parsed = parsePgnToStartAndMoves(pgn);
+      if (!parsed) {
+        return { ok: false, error: 'Could not parse PGN. Check move notation or headers.' };
+      }
+
+      stockfishEngine.stop();
+      abortHarnessRequest();
+      setAiThinking(false);
+      setAiError(null);
+      setAiLastThought(null);
+      lastOutcomeLoggedRef.current = null;
+
+      const { chess } = replayPosition(parsed.initialFen, parsed.movesUci);
+      const turn = chess.turn();
+
+      setChatMessages([
+        {
+          id: makeMessageId(),
+          role: 'system',
+          text: `Imported PGN (${parsed.movesUci.length} plies). Use the move ribbon to step through or continue playing as ${turn === 'w' ? 'White' : 'Black'}.`,
+          ply: parsed.movesUci.length,
+          timestamp: Date.now(),
+        },
+      ]);
+
+      setState((prev) => ({
+        ...prev,
+        mode: 'ai',
+        initialFen: parsed.initialFen,
+        movesUci: parsed.movesUci,
+        viewPly: parsed.movesUci.length,
+        playerColor: turn,
+        orientation: turn,
+        analysisEngineEnabled: true,
+        manualOutcome: null,
+      }));
+      return { ok: true };
+    },
+    [abortHarnessRequest]
+  );
 
   const currentPgn = useMemo(() => {
     const res = liveOutcome.status === 'over' ? liveOutcome.result : undefined;
@@ -906,6 +993,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
           target.isContentEditable)
       ) {
         return;
@@ -945,6 +1033,7 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     aiThinkingElapsedSec,
     aiError,
     aiLastThought,
+    chatMessages,
     engineStatus,
     engineError,
     analysis,
@@ -953,11 +1042,8 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     // Actions
     makeMove,
     playUciMove,
-    setMode,
+    sendCoachPrompt,
     startNewAiGame,
-    startNewLocalGame,
-    resetAnalysisBoard,
-    sendToAnalysis,
     setDifficulty,
     setSideChoice,
     setOpponentKind,
@@ -967,7 +1053,6 @@ export function useChessGame(harnesses?: HarnessInfo[]) {
     retryAiMove,
     takeback,
     resign,
-    agreeDraw,
     goToPly,
     stepBack,
     stepForward,

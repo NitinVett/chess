@@ -16,10 +16,9 @@ export function loadPersistedState(): PersistedState | null {
     // Verify FEN is valid
     new Chess(initialFen);
 
-    const mode =
-      parsed.mode === 'ai' || parsed.mode === 'local' || parsed.mode === 'analysis'
-        ? parsed.mode
-        : 'ai';
+    // Migrate any legacy 'local' or 'analysis' mode into the unified AI + inline analysis workspace
+    const wasLegacyAnalysis = (parsed as { mode?: string }).mode === 'analysis';
+    const mode = 'ai' as const;
 
     const movesUci = Array.isArray(parsed.movesUci)
       ? parsed.movesUci.filter((m): m is string => typeof m === 'string')
@@ -84,7 +83,9 @@ export function loadPersistedState(): PersistedState | null {
       harnessEffort,
       muted: Boolean(parsed.muted),
       analysisEngineEnabled:
-        typeof parsed.analysisEngineEnabled === 'boolean' ? parsed.analysisEngineEnabled : true,
+        typeof parsed.analysisEngineEnabled === 'boolean'
+          ? parsed.analysisEngineEnabled || wasLegacyAnalysis
+          : true,
       manualOutcome: parsed.manualOutcome ?? null,
     };
   } catch {

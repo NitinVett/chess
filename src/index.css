@@ -13,19 +13,30 @@
   html,
   body,
   #root {
-    height: 100%;
+    min-height: 100%;
     margin: 0;
     padding: 0;
-    background-color: #161512;
-    color: #c8c5be;
+    background-color: #110f0d;
+    color: #f4ede2;
   }
+}
+
+.salon-canvas {
+  background:
+    radial-gradient(920px 520px at 32% -12%, rgba(212, 169, 89, 0.1), transparent 64%),
+    radial-gradient(640px 420px at 90% 100%, rgba(168, 108, 66, 0.08), transparent 65%),
+    #110f0d;
+}
+
+.font-serif-salon {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
 }
 
 .font-mono-chess {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Custom subtle scrollbars for move history & engine panels */
+/* Warm Salon scrollbars for chat, move ribbon, and modals */
 .chess-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -36,10 +47,10 @@
 }
 
 .chess-scroll::-webkit-scrollbar-thumb {
-  background: #3a3732;
+  background: rgba(212, 169, 89, 0.22);
   border-radius: 9999px;
 }
 
 .chess-scroll::-webkit-scrollbar-thumb:hover {
-  background: #4e4a43;
+  background: rgba(212, 169, 89, 0.38);
 }

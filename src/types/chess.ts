@@ -1,6 +1,6 @@
 import type { PieceSymbol, Square } from 'chess.js';
 
-export type GameMode = 'ai' | 'local' | 'analysis';
+export type GameMode = 'ai';
 export type PlayerColor = 'w' | 'b';
 export type SideChoice = 'w' | 'b' | 'random';
 export type DifficultyId = 'beginner' | 'casual' | 'club' | 'master' | 'max';
@@ -127,6 +127,20 @@ export interface EngineAnalysis {
   depth: number;
   lines: EngineLine[];
   isSearching: boolean;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'opponent' | 'coach' | 'user' | 'system';
+  text: string;
+  ply?: number;
+  moveLabel?: string;
+  moveSan?: string;
+  model?: string;
+  latencyMs?: number;
+  suggestedSan?: string;
+  suggestedUci?: string;
+  timestamp: number;
 }
 
 export interface PersistedState {

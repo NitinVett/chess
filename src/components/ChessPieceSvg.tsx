@@ -13,9 +13,9 @@ interface ChessPieceSvgProps {
  */
 export function ChessPieceSvg({ type, color, className = 'w-full h-full' }: ChessPieceSvgProps) {
   const isWhite = color === 'w';
-  const fill = isWhite ? '#f7f5ef' : '#242320';
-  const stroke = isWhite ? '#1a1917' : '#121110';
-  const detailStroke = isWhite ? '#1a1917' : '#d8d4ca';
+  const fill = isWhite ? '#faf6ee' : '#231f1b';
+  const stroke = isWhite ? '#1c1814' : '#120f0c';
+  const detailStroke = isWhite ? '#1c1814' : '#d8cdbd';
 
   return (
     <svg

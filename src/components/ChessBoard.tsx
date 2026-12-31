@@ -17,9 +17,9 @@ const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'] as const;
 const PROMOTION_PIECES: PieceSymbol[] = ['q', 'n', 'r', 'b'];
 
-// Signature dark-mode palette: muted stone-parchment & slate-sage
-const LIGHT_SQ = '#c7c2b8';
-const DARK_SQ = '#6c7872';
+// Nocturne Salon warm parchment & walnut palette
+const LIGHT_SQ = '#e5d8c3';
+const DARK_SQ = '#8a694c';
 
 interface DragState {
   from: Square;
@@ -339,12 +339,13 @@ export function ChessBoard({
   const squareSizePx = boardRef.current ? boardRef.current.getBoundingClientRect().width / 8 : 72;
 
   return (
-    <div
-      ref={boardRef}
-      className="relative aspect-square w-full select-none touch-none overflow-hidden rounded-[4px] shadow-[0_14px_38px_rgba(0,0,0,0.55)] ring-1 ring-white/8"
-      role="grid"
-      aria-label="Chessboard"
-    >
+    <div className="rounded-[12px] border border-[#d4a959]/25 bg-gradient-to-br from-[#2d241c] to-[#18130f] p-2 shadow-[0_24px_60px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,240,210,0.08)] sm:p-2.5">
+      <div
+        ref={boardRef}
+        className="relative aspect-square w-full select-none touch-none overflow-hidden rounded-[4px] border border-black/65"
+        role="grid"
+        aria-label="Chessboard"
+      >
       <div className="grid h-full w-full grid-cols-8 grid-rows-8">
         {orderedSquares.map(({ square, isLight, rankLabel, fileLabel }) => {
           const piece = pieceMap.get(square);
@@ -376,7 +377,7 @@ export function ChessBoard({
               {isLastMoveSq && (
                 <div
                   className="pointer-events-none absolute inset-0"
-                  style={{ backgroundColor: 'rgba(205, 179, 70, 0.42)' }}
+                  style={{ backgroundColor: 'rgba(212, 169, 89, 0.44)' }}
                 />
               )}
 
@@ -384,7 +385,7 @@ export function ChessBoard({
               {isSelected && (
                 <div
                   className="pointer-events-none absolute inset-0"
-                  style={{ backgroundColor: 'rgba(130, 178, 62, 0.56)' }}
+                  style={{ backgroundColor: 'rgba(212, 169, 89, 0.56)' }}
                 />
               )}
 
@@ -404,8 +405,8 @@ export function ChessBoard({
                 <div
                   className="pointer-events-none absolute inset-0"
                   style={{
-                    backgroundColor: 'rgba(130, 178, 62, 0.36)',
-                    boxShadow: 'inset 0 0 0 3px rgba(255, 255, 255, 0.4)',
+                    backgroundColor: 'rgba(212, 169, 89, 0.38)',
+                    boxShadow: 'inset 0 0 0 3px rgba(244, 237, 226, 0.5)',
                   }}
                 />
               )}
@@ -413,16 +414,16 @@ export function ChessBoard({
               {/* Coordinate labels */}
               {rankLabel && (
                 <span
-                  className="pointer-events-none absolute top-[2px] left-[3px] text-[10px] leading-none font-semibold sm:text-[11px]"
-                  style={{ color: isLight ? '#5a655f' : '#d5d0c6' }}
+                  className="pointer-events-none absolute top-[2px] left-[3px] text-[10px] leading-none font-bold sm:text-[11px]"
+                  style={{ color: isLight ? '#73553b' : '#ecdcc4' }}
                 >
                   {rankLabel}
                 </span>
               )}
               {fileLabel && (
                 <span
-                  className="pointer-events-none absolute right-[3px] bottom-[2px] text-[10px] leading-none font-semibold sm:text-[11px]"
-                  style={{ color: isLight ? '#5a655f' : '#d5d0c6' }}
+                  className="pointer-events-none absolute right-[3px] bottom-[2px] text-[10px] leading-none font-bold sm:text-[11px]"
+                  style={{ color: isLight ? '#73553b' : '#ecdcc4' }}
                 >
                   {fileLabel}
                 </span>
@@ -458,7 +459,7 @@ export function ChessBoard({
         })}
       </div>
 
-      {/* Best-move engine arrow (Analysis mode) */}
+      {/* Best-move engine arrow (inline Stockfish) */}
       {arrowGeometry && (
         <svg
           viewBox="0 0 800 800"
@@ -469,28 +470,28 @@ export function ChessBoard({
             y1={arrowGeometry.sy}
             x2={arrowGeometry.ex}
             y2={arrowGeometry.ey}
-            stroke="#6ea832"
+            stroke="#d4a959"
             strokeWidth="15"
             strokeLinecap="round"
-            opacity="0.78"
+            opacity="0.88"
           />
           <polygon
             points="0,-22 36,0 0,22"
-            fill="#6ea832"
-            opacity="0.86"
+            fill="#d4a959"
+            opacity="0.94"
             transform={`translate(${arrowGeometry.tipX}, ${arrowGeometry.tipY}) rotate(${arrowGeometry.angle}) translate(-32, 0)`}
           />
         </svg>
       )}
 
-      {/* Lichess-style inline promotion picker */}
+      {/* Inline promotion picker */}
       {pendingPromotion && promotionOverlay && (
         <div
-          className="absolute inset-0 z-40 bg-black/55 backdrop-blur-[1px]"
+          className="absolute inset-0 z-40 bg-black/60 backdrop-blur-[1px]"
           onPointerDown={() => setPendingPromotion(null)}
         >
           <div
-            className="absolute flex w-[12.5%] flex-col overflow-hidden rounded-[4px] bg-[#262421] shadow-[0_12px_32px_rgba(0,0,0,0.75)] ring-1 ring-white/15"
+            className="absolute flex w-[12.5%] flex-col overflow-hidden rounded-[6px] border border-[#d4a959]/35 bg-[#1d1814] shadow-[0_12px_32px_rgba(0,0,0,0.8)]"
             style={{
               left: `${promotionOverlay.col * 12.5}%`,
               top: promotionOverlay.anchorTop ? 0 : undefined,
@@ -510,7 +511,7 @@ export function ChessBoard({
                   onMove(pendingPromotion.from, pendingPromotion.to, promoPiece);
                   setPendingPromotion(null);
                 }}
-                className="flex aspect-square w-full items-center justify-center bg-[#2e2c28] p-[7%] transition-colors hover:bg-[#629924]/75 focus:bg-[#629924]/75 focus:outline-none"
+                className="flex aspect-square w-full items-center justify-center bg-[#251f1a] p-[7%] transition-colors hover:bg-[#d4a959]/45 focus:bg-[#d4a959]/45 focus:outline-none"
               >
                 <ChessPieceSvg type={promoPiece} color={promotionOverlay.color} />
               </button>
@@ -535,6 +536,7 @@ export function ChessBoard({
           <ChessPieceSvg type={dragState.piece} color={dragState.color} />
         </div>
       )}
+      </div>
     </div>
   );
 }
