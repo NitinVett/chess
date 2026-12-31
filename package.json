@@ -1,0 +1,32 @@
+{
+  "name": "chess-ts",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "prepare:stockfish": "node scripts/copy-stockfish.mjs",
+    "dev": "npm run prepare:stockfish && vite",
+    "build": "npm run prepare:stockfish && tsc -b && vite build",
+    "preview": "vite preview",
+    "start": "npm run build && node server/standalone.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -b --noEmit"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "stockfish": "^18.0.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.8",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.5.2",
+    "tailwindcss": "^4.1.8",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}
