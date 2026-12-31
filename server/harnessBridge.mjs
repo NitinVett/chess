@@ -754,8 +754,6 @@ async function invokeHarnessOnce({ harnessId, binaryPath, model, effort, prompt,
       '--tools',
       '',
       '--disable-slash-commands',
-      '--system-prompt',
-      'You are playing chess. Choose one legal move from the provided list and reply ONLY with a valid JSON object: {"move":"<uci>","comment":"<short sentence>"}.',
     ];
     if (effort && isValidEffort(effort)) {
       args.push('--effort', effort);

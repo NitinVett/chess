@@ -250,6 +250,18 @@ export function HarnessAuthModal({
                           >
                             Use in Game
                           </button>
+                          {harness.id === 'claude' &&
+                            !/(console|api)/i.test(harness.accountLabel ?? '') && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => onStartLogin('claude', 'console')}
+                                title="Switch to Anthropic Console API billing (recommended over consumer subscription)"
+                                className="rounded-[4px] bg-[#2c2a26] px-2.5 py-1.5 text-[11.5px] font-medium text-[#c8c5be] transition-colors hover:bg-[#383530] hover:text-white disabled:opacity-50"
+                              >
+                                Console API
+                              </button>
+                            )}
                           <button
                             type="button"
                             disabled={isBusy}
@@ -269,40 +281,59 @@ export function HarnessAuthModal({
 
                       {harness.installed && !harness.authenticated && !isLoggingIn && (
                         <>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => onStartLogin(harness.id)}
-                            className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#629924] px-3 py-1.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#71ad2c] disabled:opacity-50"
-                          >
-                            {isBusy ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <LogIn className="h-3.5 w-3.5" />
-                            )}
-                            Sign In
-                          </button>
-                          {harness.id === 'codex' && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => onStartLogin('codex', 'device')}
-                              title="Sign in with a one-time device code"
-                              className="rounded-[4px] bg-[#2c2a26] px-2.5 py-1.5 text-[11px] font-medium text-[#c8c5be] transition-colors hover:bg-[#383530] hover:text-white disabled:opacity-50"
-                            >
-                              Device Code
-                            </button>
-                          )}
-                          {harness.id === 'claude' && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => onStartLogin('claude', 'console')}
-                              title="Sign in with Anthropic Console API billing"
-                              className="rounded-[4px] bg-[#2c2a26] px-2.5 py-1.5 text-[11px] font-medium text-[#c8c5be] transition-colors hover:bg-[#383530] hover:text-white disabled:opacity-50"
-                            >
-                              Console
-                            </button>
+                          {harness.id === 'claude' ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => onStartLogin('claude', 'console')}
+                                title="Sign in with Anthropic Console API billing (recommended)"
+                                className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#629924] px-3 py-1.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#71ad2c] disabled:opacity-50"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <LogIn className="h-3.5 w-3.5" />
+                                )}
+                                Console API
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => onStartLogin('claude', 'claudeai')}
+                                title="Sign in with your personal Claude.ai subscription (local personal use only)"
+                                className="rounded-[4px] bg-[#2c2a26] px-2.5 py-1.5 text-[11px] font-medium text-[#c8c5be] transition-colors hover:bg-[#383530] hover:text-white disabled:opacity-50"
+                              >
+                                Claude.ai
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => onStartLogin(harness.id)}
+                                className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#629924] px-3 py-1.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#71ad2c] disabled:opacity-50"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <LogIn className="h-3.5 w-3.5" />
+                                )}
+                                Sign In
+                              </button>
+                              {harness.id === 'codex' && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => onStartLogin('codex', 'device')}
+                                  title="Sign in with a one-time device code"
+                                  className="rounded-[4px] bg-[#2c2a26] px-2.5 py-1.5 text-[11px] font-medium text-[#c8c5be] transition-colors hover:bg-[#383530] hover:text-white disabled:opacity-50"
+                                >
+                                  Device Code
+                                </button>
+                              )}
+                            </>
                           )}
                         </>
                       )}
@@ -424,7 +455,7 @@ export function HarnessAuthModal({
         {/* Footer */}
         <div className="flex items-center justify-between border-t border-white/8 bg-[#181714] px-4 py-2.5 text-[11px] text-[#7e7a72]">
           <span>
-            Credentials stay inside each CLI&apos;s local keyring — never uploaded anywhere.
+            Local single-user play only. Credentials stay inside each CLI&apos;s local keyring and are never uploaded.
           </span>
           <button
             type="button"
